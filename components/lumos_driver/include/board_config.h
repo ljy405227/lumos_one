@@ -15,3 +15,11 @@
 #define APP_LIGHT_PIN_STBY            18    // STBY，低电平待机，高电平使能
 #define APP_LIGHT_PWM_FREQ_HZ         5000  // PWM 频率，单位 Hz
 #define APP_LIGHT_PWM_DUTY_RES_BITS   10    // 每个 PWM 周期分为 1024 个计数
+
+// 四位共阳数码管，两片 74HC595 级联。位选高有效，最右一位接 bit0。
+#define APP_TUBE_PIN_DIO         4    // 串行数据
+#define APP_TUBE_PIN_SCK         5    // 移位时钟，上升沿采样 DIO
+#define APP_TUBE_PIN_RCK         6    // 锁存时钟，上升沿更新输出
+#define APP_TUBE_DIGIT_COUNT     4
+#define APP_TUBE_SCAN_PERIOD_US  500  // 每 500 µs 切换一位，四位一轮 2 ms
+#define APP_TUBE_DIGIT_MASK(index)  (1u << (APP_TUBE_DIGIT_COUNT - 1u - (index)))

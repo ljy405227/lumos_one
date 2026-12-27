@@ -1,10 +1,34 @@
 # Lumos
 
-使用 ESP32-S3 和 ESP-IDF v5.3.1，参考 `lumos_one` 逐个建立功能。当前支持 UART1 文本收发、灯带 PWM 调光和 Wi-Fi 联网。
+使用 ESP32-S3 和 ESP-IDF v5.3.1，参考 `lumos_one` 逐个建立功能。当前支持 UART1 文本收发、灯带 PWM 调光、四位数码管显示和 Wi-Fi 联网。
+
+## 四位数码管
+
+上电后固定显示 **1234**，从左到右排列，小数点全灭。当前只验证数码管驱动，没有接入网络对时。Wi-Fi 连接、断开和重连期间，显示内容应保持不变。
+
+模块使用四位共阳数码管和两片级联的 74HC595。信号线接模块标有 DIO 的输入端。
+
+| 模块信号 | ESP32-S3 | 用途 |
+| --- | --- | --- |
+| DIO | GPIO4 | 串行数据，先送段码再送位选，均为高位先出 |
+| SCK | GPIO5 | 上升沿移入一位数据 |
+| RCK | GPIO6 | 移满 16 位后，上升沿统一更新输出 |
+
+### 扫描与更新
+
+1. `tube_display_init()` 先锁存全灭状态，再启动一个 GPTimer。定时器每 500 µs 触发一次，四位扫描一轮需 2 ms，标称整屏刷新率为 500 Hz。
+2. `main.c` 调用 `tube_display_show(test_digits, 0)` 提交四位数字。第二个参数控制小数点，bit0 对应最左一位。驱动在新一轮扫描开始时统一换帧。
+3. 每次换位先送 `0xFF00` 关掉所有段和位选，再送下一位的段码和位选。`1234` 从左到右对应 `0xF908`、`0xA404`、`0xB002`、`0x9901`。调用 `tube_display_clear()` 可清屏，定时器继续运行。
+
+扫描中断和 GPIO 输出函数使用内部 RAM，相关选项为 `CONFIG_GPTIMER_ISR_IRAM_SAFE` 和 `CONFIG_GPIO_CTRL_FUNC_IN_IRAM`。中断中只做换帧和输出，避免等待任务调度或在中断内打印日志。
+
+### 实机检查
+
+复位后观察四位是否稳定、顺序是否正确，尤其留意 Wi-Fi 正在连接时是否闪烁。如果亮度仍不均，可临时把 `main.c` 中的 `test_digits` 改成 `{8, 8, 8, 8}`，让每位点亮相同数量的段。若同一个位置仍明显偏暗，优先排查对应位选信号和模块接线。
 
 ## Wi-Fi 联网
 
-设备以 STA 模式连接 2.4 GHz 的 WPA2/WPA3 个人网络，由路由器通过 DHCP 分配 IPv4 地址。先启动串口和灯控，再启动 Wi-Fi。应用入口无需等待联网。
+设备以 STA 模式连接 2.4 GHz 的 WPA2/WPA3 个人网络，由路由器通过 DHCP 分配 IPv4 地址。先启动串口、灯控和数码管，再启动 Wi-Fi。应用入口无需等待联网。
 
 在 `menuconfig → Lumos Wi-Fi` 中修改网络名称和密码。两项配置默认留空，缺少任意一项时跳过联网。当前配置保存在本机 `sdkconfig` 中，删除后需要重新填写。密码会进入构建产物，分享工程时请排除本机配置、构建目录和固件。
 
@@ -61,9 +85,9 @@
 ```text
 lumos/
 ├── CMakeLists.txt
-├── sdkconfig.defaults                 ESP32-S3 与系统控制台默认配置
+├── sdkconfig.defaults                 芯片、控制台与中断相关默认配置
 ├── main/
-│   ├── main.c                         启动串口、灯控和 Wi-Fi
+│   ├── main.c                         启动串口、灯控、数码管和 Wi-Fi
 │   ├── Kconfig.projbuild              Wi-Fi 网络配置菜单
 │   ├── app_config.h                   任务栈大小与优先级
 │   └── app_tasks.c / app_tasks.h       集中创建 FreeRTOS 任务
@@ -71,10 +95,12 @@ lumos/
     ├── lumos_driver/
     │   ├── console_uart.c             UART1 初始化、收发和格式化输出
     │   ├── light_driver.c             TB6612 使能、PWM 配置与亮度换算
+    │   ├── tube_display.c             数码管段码、锁存和定时扫描
     │   └── include/
-    │       ├── board_config.h         板级引脚、串口与 PWM 参数
+    │       ├── board_config.h         引脚、串口、PWM 与数码管扫描参数
     │       ├── console_uart.h         串口驱动接口
     │       ├── light_driver.h         灯带初始化和亮度设置接口
+    │       ├── tube_display.h         数码管初始化、显示和清屏接口
     │       └── app_log.h              APP_LOG 应用日志
     └── lumos_middleware/
         ├── console/serial_console.c   组行、超时处理、测试回包

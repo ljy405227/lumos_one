@@ -6,6 +6,7 @@
 #include "board_config.h"
 #include "console_uart.h"
 #include "light_driver.h"
+#include "tube_display.h"
 #include "wifi_manager.h"
 
 void app_main(void)
@@ -27,7 +28,17 @@ void app_main(void)
         ESP_LOGE("lumos", "Light initialization failed: %s", esp_err_to_name(err));
     }
 
-    // 只启动网络服务，不在这里等待路由器分配 IP。离线时串口和灯控仍可使用。
+    // 固定显示 1234，小数点全灭。只提交一次，后续扫描由硬件定时器驱动。
+    const uint8_t test_digits[APP_TUBE_DIGIT_COUNT] = {1, 2, 3, 4};
+    err = tube_display_init();
+    if (err == ESP_OK) {
+        err = tube_display_show(test_digits, 0);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE("lumos", "Display setup failed: %s", esp_err_to_name(err));
+    }
+
+    // 只启动网络服务，不在这里等待路由器分配 IP。离线时串口、灯控和显示仍可使用。
     err = wifi_manager_start();
     if (err != ESP_OK) {
         APP_LOG("Wi-Fi 启动失败：%s", esp_err_to_name(err));
