@@ -6,3 +6,7 @@
 
 #define APP_CLOCK_TASK_STACK_SIZE    3072
 #define APP_CLOCK_TASK_PRIORITY      4
+
+#define APP_RADAR_TASK_STACK_SIZE    4096
+#define APP_RADAR_TASK_PRIORITY      4
+#define APP_RADAR_QUEUE_LENGTH       8     // 最多暂存 8 条串口查看请求

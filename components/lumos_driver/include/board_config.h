@@ -8,6 +8,13 @@
 #define APP_CONSOLE_RX_BUF_SIZE  1024  // 驱动接收缓冲区
 #define APP_CONSOLE_TX_BUF_SIZE  512   // 单次格式化输出，含字符串结束符
 
+// R60ABD1 使用独立的 UART2。以下收发方向均以 ESP32-S3 为准。
+#define APP_RADAR_UART_NUM     2
+#define APP_RADAR_PIN_TX       10    // 接雷达 RX
+#define APP_RADAR_PIN_RX       9     // 接雷达 TX
+#define APP_RADAR_BAUD_RATE    115200
+#define APP_RADAR_RX_BUF_SIZE  1024  // 驱动接收缓冲区，单位为字节
+
 // 12 V 灯带接 TB6612 的 A 通道，方向固定，亮度由 PWMA 控制。
 #define APP_LIGHT_PIN_PWM             15    // PWMA
 #define APP_LIGHT_PIN_IN1             16    // AIN1，工作时为高
