@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
@@ -19,8 +20,9 @@ esp_err_t console_uart_init(void);
 int console_uart_read_byte(uint8_t *byte, TickType_t wait);
 
 /**
- * @brief 串口就绪后，按 printf 格式向 UART1 发送文本。
- * @param fmt 格式字符串，换行由调用方指定。
- * @return 成功返回写入字节数，失败返回负数。格式化结果过长时整条丢弃。
+ * @brief UART1 就绪后由终端层发送原始字节。应用日志应通过终端层输出，避免打断输入。
+ * @param data 待发送的数据地址。
+ * @param length 发送长度，单位为字节。
+ * @return 写入的字节数，驱动错误返回负数。
  */
-int console_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+int console_uart_write(const char *data, size_t length);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "console_uart.h"
+#include "console_terminal.h"
 
 // 应用日志和命令回包走同一个 UART1，ESP_LOGx 仍走系统控制台。
 #define APP_LOG(fmt, ...) \

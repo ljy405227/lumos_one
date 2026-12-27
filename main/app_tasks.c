@@ -5,7 +5,7 @@
 #include "freertos/task.h"
 #include "app_config.h"
 #include "clock_display.h"
-#include "console_uart.h"
+#include "console_terminal.h"
 #include "onenet_mqtt.h"
 #include "radar_manager.h"
 #include "radar_uart.h"

@@ -9,7 +9,7 @@
 #include "freertos/task.h"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
-#include "console_uart.h"
+#include "console_terminal.h"
 #include "light_driver.h"
 #include "middleware_config.h"
 #include "onenet_model.h"
@@ -237,7 +237,7 @@ static void set_brightness(esp_mqtt_client_handle_t client, cloud_session_t *ses
         code = 200;
         result = "success";
         session->next_report_ms = 0;
-        console_printf("【OneNET】灯带亮度已设为 %d%%。\r\n", light_driver_get_brightness());
+        console_show_brightness(light_driver_get_brightness());
     }
 
     // id 已由协议层限制为纯数字，不能将未经校验的外部字符串直接拼入 JSON。

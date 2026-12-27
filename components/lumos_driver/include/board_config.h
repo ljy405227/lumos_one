@@ -6,7 +6,6 @@
 #define APP_CONSOLE_PIN_RX       12    // 接模块 TX
 #define APP_CONSOLE_BAUD_RATE    115200
 #define APP_CONSOLE_RX_BUF_SIZE  1024  // 驱动接收缓冲区
-#define APP_CONSOLE_TX_BUF_SIZE  512   // 单次格式化输出，含字符串结束符
 
 // R60ABD1 使用独立的 UART2。以下收发方向均以 ESP32-S3 为准。
 #define APP_RADAR_UART_NUM     2

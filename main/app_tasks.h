@@ -3,7 +3,7 @@
 #include "esp_err.h"
 
 /**
- * @brief UART1 初始化成功后调用一次，启动 UART2 雷达采集和 UART1 控制台。
+ * @brief console_terminal_init 成功后调用一次，启动 UART2 雷达采集和 UART1 控制台。
  * @return 控制台创建成功返回 ESP_OK，内存不足返回 ESP_ERR_NO_MEM。雷达启动失败单独提示。
  */
 esp_err_t app_tasks_start(void);

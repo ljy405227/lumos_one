@@ -1,7 +1,7 @@
 #pragma once
 
-#define APP_CONSOLE_LINE_LENGTH  96    // 含字符串结束符
-#define APP_CONSOLE_IDLE_MS      1000  // 收到部分内容后，无新字节也按行结束
+#define APP_CONSOLE_LINE_LENGTH  96   // 输入缓冲区字节数，含字符串结束符
+#define APP_CONSOLE_TX_BUF_SIZE  512  // 单次格式化输出字节数，含字符串结束符
 
 // 雷达采集和串口显示各自计时，关闭连续显示不影响采集。
 #define APP_RADAR_QUERY_MS       5000   // 主动查询是否有人

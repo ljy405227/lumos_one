@@ -4,7 +4,7 @@
 #include "app_log.h"
 #include "app_tasks.h"
 #include "board_config.h"
-#include "console_uart.h"
+#include "console_terminal.h"
 #include "light_driver.h"
 #include "time_manager.h"
 #include "tube_display.h"
@@ -13,9 +13,8 @@
 /** @brief 先启动本地功能，再启动 Wi-Fi 和 OneNET，保证收到云端命令时灯控已初始化。 */
 void app_main(void)
 {
-    // 接收任务创建后就可能立即运行，必须先让 UART 驱动就绪。
-    // 串口初始化或任务创建失败时终止启动，避免误报串口已就绪。
-    ESP_ERROR_CHECK(console_uart_init());
+    // 串口和雷达任务一旦运行就可能打印，必须先准备好 UART1、终端互斥锁和输入提示符。
+    ESP_ERROR_CHECK(console_terminal_init());
     ESP_ERROR_CHECK(app_tasks_start());
 
     // 系统控制台显示实际配置，外接串口则给出可直接试发的命令。

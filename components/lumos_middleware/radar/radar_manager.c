@@ -6,7 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "console_uart.h"
+#include "console_terminal.h"
 #include "middleware_config.h"
 #include "r60abd1.h"
 #include "radar_uart.h"

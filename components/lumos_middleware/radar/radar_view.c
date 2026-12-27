@@ -1,7 +1,7 @@
 #include "radar_view.h"
 
 #include <stdio.h>
-#include "console_uart.h"
+#include "console_terminal.h"
 
 #define VALUE_SIZE  32  // 容纳十进制数字、UTF-8 单位和字符串结束符
 

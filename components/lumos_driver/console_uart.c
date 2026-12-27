@@ -1,7 +1,5 @@
 #include "console_uart.h"
 
-#include <stdarg.h>
-#include <stdio.h>
 #include "driver/uart.h"
 #include "board_config.h"
 
@@ -43,19 +41,8 @@ int console_uart_read_byte(uint8_t *byte, TickType_t wait)
     return uart_read_bytes(APP_CONSOLE_UART_NUM, byte, 1, wait);
 }
 
-/** @brief 格式化应用日志或命令回包，确认内容完整后一次写入 UART1。 */
-int console_printf(const char *fmt, ...)
+/** @brief 按原始字节发送终端文本或光标控制序列，不额外添加换行符。 */
+int console_uart_write(const char *data, size_t length)
 {
-    char buffer[APP_CONSOLE_TX_BUF_SIZE];
-    va_list args;
-    va_start(args, fmt);
-    int length = vsnprintf(buffer, sizeof(buffer), fmt, args);
-    va_end(args);
-
-    // vsnprintf 返回完整文本所需的字节数，不含末尾的 '\0'。等于容量也意味着发生了截断。
-    if (length < 0 || (size_t)length >= sizeof(buffer)) {
-        return -1;
-    }
-    // 一行一次写入，使用 ESP-IDF UART 驱动内部的发送互斥锁。
-    return uart_write_bytes(APP_CONSOLE_UART_NUM, buffer, length);
+    return uart_write_bytes(APP_CONSOLE_UART_NUM, data, length);
 }

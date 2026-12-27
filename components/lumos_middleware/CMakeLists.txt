@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "console/serial_console.c"
+        "console/console_terminal.c"
         "net/wifi_manager.c"
         "net/onenet_mqtt.c"
         "net/onenet_model.c"
