@@ -5,6 +5,7 @@
 #include "driver/uart.h"
 #include "board_config.h"
 
+/** @brief 安装 UART1 驱动，设置通信参数并将收发信号连接到指定引脚。 */
 esp_err_t console_uart_init(void)
 {
     const uart_config_t config = {
@@ -35,12 +36,14 @@ esp_err_t console_uart_init(void)
     return err;
 }
 
+/** @brief 在指定的等待时间内从 UART1 读取一个字节，供接收任务逐字节组行。 */
 int console_uart_read_byte(uint8_t *byte, TickType_t wait)
 {
     // 每次只等一个字节，让中间层收到换行符就能立即处理这一行。
     return uart_read_bytes(APP_CONSOLE_UART_NUM, byte, 1, wait);
 }
 
+/** @brief 格式化应用日志或命令回包，确认内容完整后一次写入 UART1。 */
 int console_printf(const char *fmt, ...)
 {
     char buffer[APP_CONSOLE_TX_BUF_SIZE];

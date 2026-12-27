@@ -20,6 +20,7 @@ _Static_assert(APP_LIGHT_PWM_DUTY_RES_BITS < SOC_LEDC_TIMER_BIT_WIDTH,
 static const char *TAG = "light";
 static bool s_initialized;
 
+/** @brief 将亮度限制在 0～100% 内，换算成每个 PWM 周期的高电平计数。 */
 static uint32_t brightness_to_duty(int percent)
 {
     // 先限幅再转无符号数，避免负数被当成很大的占空比。
@@ -34,6 +35,7 @@ static uint32_t brightness_to_duty(int percent)
     return ((uint32_t)percent * LIGHT_PERIOD_TICKS + 50u) / 100u;
 }
 
+/** @brief 配置 TB6612 的方向和 PWM 信号，再以指定的开机亮度使能灯带。 */
 esp_err_t light_driver_init(int initial_percent)
 {
     if (s_initialized) {
@@ -82,6 +84,7 @@ esp_err_t light_driver_init(int initial_percent)
     return ESP_OK;
 }
 
+/** @brief 根据目标亮度更新 LEDC 占空比，使灯带在下一个 PWM 周期切换亮度。 */
 esp_err_t light_driver_set_brightness(int percent)
 {
     if (!s_initialized) {

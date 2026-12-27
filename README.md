@@ -1,10 +1,29 @@
 # Lumos
 
-使用 ESP32-S3 和 ESP-IDF v5.3.1，参考 `lumos_one` 逐个建立功能。当前支持 UART1 文本收发、灯带 PWM 调光、四位数码管显示和 Wi-Fi 联网。
+使用 ESP32-S3 和 ESP-IDF v5.3.1，参考 `lumos_one` 逐个建立功能。当前支持 UART1 文本收发、灯带 PWM 调光、Wi-Fi 联网和四位数码管时钟。
 
-## 四位数码管
+## 网络对时与数码管时钟
 
-上电后固定显示 **1234**，从左到右排列，小数点全灭。当前只验证数码管驱动，没有接入网络对时。Wi-Fi 连接、断开和重连期间，显示内容应保持不变。
+显示北京时间（UTC+8），采用 24 小时制。四位数字依次表示小时和分钟，保留前导零。第二位小数点亮 1 秒、灭 1 秒。例如早上 8 点 05 分，数码管在 `08.05` 和 `0805` 之间切换，只有小数点闪烁。
+
+| 状态 | 数码管及校时行为 |
+| --- | --- |
+| 上电或复位后尚未对时 | 全部熄灭，包括已连 Wi-Fi 但时间服务器尚未响应的阶段 |
+| 首次获取 IP | 启动 SNTP，收到有效时间后点亮数码管 |
+| 正常联网 | 系统时钟持续走时，每小时向服务器校准一次 |
+| 已对时后断网 | 继续使用本机系统时钟，断网期间可能出现少量漂移 |
+| 重新获取 IP | 重新发起校时，等待响应期间继续显示时间 |
+
+服务器和时区在 `components/lumos_middleware/include/middleware_config.h` 中配置。默认服务器为 `ntp.aliyun.com`，POSIX 时区字符串为 `CST-8`。校准间隔由 `CONFIG_LWIP_SNTP_UPDATE_DELAY` 控制，当前为 3600000 毫秒。网络请求失败时 lwIP 自动退避重试。
+
+### 实机检查
+
+1. 复位后确认数码管先熄屏。UART1 应先打印 Wi-Fi 获取的 IP，再提示 `SNTP 正在对时`。
+2. 看到 `SNTP 对时成功，北京时间 …` 后，对照串口时间检查数码管的小时、分钟和第二位小数点。整分钟切换时，四位应一起更新。
+3. 对时后断开热点，观察跨分钟时显示是否继续走时。恢复热点后应再次看到对时结果。
+4. 如果已获得 IP 但始终熄屏，查看 UART1 是否有时钟或 SNTP 启动错误。若一直等不到对时成功，检查网络能否解析服务器域名并访问 UDP 123 端口。
+
+## 四位数码管驱动
 
 模块使用四位共阳数码管和两片级联的 74HC595。信号线接模块标有 DIO 的输入端。
 
@@ -17,14 +36,10 @@
 ### 扫描与更新
 
 1. `tube_display_init()` 先锁存全灭状态，再启动一个 GPTimer。定时器每 500 µs 触发一次，四位扫描一轮需 2 ms，标称整屏刷新率为 500 Hz。
-2. `main.c` 调用 `tube_display_show(test_digits, 0)` 提交四位数字。第二个参数控制小数点，bit0 对应最左一位。驱动在新一轮扫描开始时统一换帧。
-3. 每次换位先送 `0xFF00` 关掉所有段和位选，再送下一位的段码和位选。`1234` 从左到右对应 `0xF908`、`0xA404`、`0xB002`、`0x9901`。调用 `tube_display_clear()` 可清屏，定时器继续运行。
+2. 首次对时后，`clock_display_task` 按系统时间计算下一整秒的等待时长。每到整秒或收到新的校时通知，就调用 `tube_display_show()` 提交四位数字和小数点掩码。驱动在新一轮扫描开始时统一换帧。
+3. 每次换位先送 `0xFF00` 关掉所有段和位选，再送下一位的段码和位选。调用 `tube_display_clear()` 可清屏，定时器继续运行。
 
 扫描中断和 GPIO 输出函数使用内部 RAM，相关选项为 `CONFIG_GPTIMER_ISR_IRAM_SAFE` 和 `CONFIG_GPIO_CTRL_FUNC_IN_IRAM`。中断中只做换帧和输出，避免等待任务调度或在中断内打印日志。
-
-### 实机检查
-
-复位后观察四位是否稳定、顺序是否正确，尤其留意 Wi-Fi 正在连接时是否闪烁。如果亮度仍不均，可临时把 `main.c` 中的 `test_digits` 改成 `{8, 8, 8, 8}`，让每位点亮相同数量的段。若同一个位置仍明显偏暗，优先排查对应位选信号和模块接线。
 
 ## Wi-Fi 联网
 
@@ -87,7 +102,7 @@ lumos/
 ├── CMakeLists.txt
 ├── sdkconfig.defaults                 芯片、控制台与中断相关默认配置
 ├── main/
-│   ├── main.c                         启动串口、灯控、数码管和 Wi-Fi
+│   ├── main.c                         启动串口、灯控、时钟和 Wi-Fi
 │   ├── Kconfig.projbuild              Wi-Fi 网络配置菜单
 │   ├── app_config.h                   任务栈大小与优先级
 │   └── app_tasks.c / app_tasks.h       集中创建 FreeRTOS 任务
@@ -103,11 +118,15 @@ lumos/
     │       ├── tube_display.h         数码管初始化、显示和清屏接口
     │       └── app_log.h              APP_LOG 应用日志
     └── lumos_middleware/
+        ├── clock/clock_display.c      时分拆位、小数点和整秒刷新
         ├── console/serial_console.c   组行、超时处理、测试回包
+        ├── net/time_manager.c         时区、SNTP 启动和校时通知
         ├── net/wifi_manager.c         连接路由器、获取 IP 和断线重连
         └── include/
-            ├── middleware_config.h    串口行长度、超时与 Wi-Fi 重试间隔
+            ├── clock_display.h        时钟显示任务入口
+            ├── middleware_config.h    串口、Wi-Fi、对时服务器与时区
             ├── serial_console.h       串口任务入口
+            ├── time_manager.h         对时接口
             └── wifi_manager.h         Wi-Fi 启动接口
 ```
 

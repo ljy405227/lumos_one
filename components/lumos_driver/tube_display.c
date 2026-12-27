@@ -28,8 +28,11 @@ static DRAM_ATTR uint32_t s_scan_frame;
 static DRAM_ATTR uint8_t s_scan_index;
 static DRAM_ATTR portMUX_TYPE s_frame_lock = portMUX_INITIALIZER_UNLOCKED;
 
-// 先送远端 595 的段码，再送近端的位选，均为最高位先出。
-// SCK 和 RCK 空闲时保持低电平。16 位移完后才锁存，输出不会跟随移位过程变化。
+/**
+ * @brief 向两片级联的 74HC595 发送段码和位选，并同时锁存输出。
+ * 先送远端的段码，再送近端的位选，均为最高位先出。
+ * SCK 和 RCK 空闲时保持低电平。16 位移完后才锁存，输出不会跟随移位过程变化。
+ */
 static void IRAM_ATTR latch_output(uint8_t segments, uint8_t digit_mask)
 {
     uint16_t word = ((uint16_t)segments << 8) | digit_mask;
@@ -42,6 +45,7 @@ static void IRAM_ATTR latch_output(uint8_t segments, uint8_t digit_mask)
     gpio_set_level(APP_TUBE_PIN_RCK, 0);
 }
 
+/** @brief GPTimer 中断回调，每次先熄灭上一位，再输出当前位并推进扫描位置。 */
 static bool IRAM_ATTR scan_digit(gptimer_handle_t timer,
                                  const gptimer_alarm_event_data_t *event, void *context)
 {
@@ -65,6 +69,7 @@ static bool IRAM_ATTR scan_digit(gptimer_handle_t timer,
     return false;  // 回调未唤醒任何任务。
 }
 
+/** @brief 初始化三根控制线，向数码管写入全灭状态并启动逐位扫描定时器。 */
 esp_err_t tube_display_init(void)
 {
     if (s_scan_timer != NULL) {
@@ -119,6 +124,7 @@ delete_timer:
     return ret;
 }
 
+/** @brief 将完整的四位段码写入待显示缓存，供扫描中断在下一轮开始时读取。 */
 static void submit_frame(uint32_t frame)
 {
     portENTER_CRITICAL(&s_frame_lock);
@@ -126,6 +132,7 @@ static void submit_frame(uint32_t frame)
     portEXIT_CRITICAL(&s_frame_lock);
 }
 
+/** @brief 校验四位数字和小数点掩码，编码为一帧后提交显示。 */
 esp_err_t tube_display_show(const uint8_t digits[APP_TUBE_DIGIT_COUNT], uint8_t dp_mask)
 {
     if (s_scan_timer == NULL) {
@@ -151,6 +158,7 @@ esp_err_t tube_display_show(const uint8_t digits[APP_TUBE_DIGIT_COUNT], uint8_t 
     return ESP_OK;
 }
 
+/** @brief 提交全灭帧，熄灭所有数字和小数点，同时保持定时扫描。 */
 esp_err_t tube_display_clear(void)
 {
     if (s_scan_timer == NULL) {

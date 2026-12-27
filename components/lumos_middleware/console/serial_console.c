@@ -8,7 +8,7 @@
 #include "console_uart.h"
 #include "middleware_config.h"
 
-// 这里只处理完整的非空文本，行尾和异常输入已由接收任务处理。
+/** @brief 处理一行有效文本，收到 ping 时回复 pong，其余内容加上 echo 前缀后回显。 */
 static void handle_line(const char *line)
 {
     if (strcmp(line, "ping") == 0) {
@@ -18,6 +18,7 @@ static void handle_line(const char *line)
     }
 }
 
+/** @brief 逐字节接收 UART1 数据，在换行或空闲超时时处理整行，并报告输入错误。 */
 void serial_console_task(void *arg)
 {
     char line[APP_CONSOLE_LINE_LENGTH];

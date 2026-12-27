@@ -11,11 +11,12 @@
 #include "sdkconfig.h"
 #include "app_log.h"
 #include "middleware_config.h"
+#include "time_manager.h"
 
 static const char *TAG = "wifi_manager";
 static esp_timer_handle_t s_retry_timer;
 
-// 使用单次定时器，等待期间不占用系统事件循环，也不会在连接尚未结束时周期性发起请求。
+/** @brief 用单次定时器安排下一次 Wi-Fi 重连，让系统事件循环在等待期间继续工作。 */
 static void schedule_retry(void)
 {
     esp_err_t err = esp_timer_start_once(s_retry_timer, APP_WIFI_RETRY_INTERVAL_MS * 1000ULL);
@@ -25,6 +26,7 @@ static void schedule_retry(void)
     }
 }
 
+/** @brief 重试定时器到期时发起 Wi-Fi 连接，若驱动拒绝请求则再次安排重试。 */
 static void retry_connect(void *arg)
 {
     // 请求被驱动拒绝时不会等到断线事件，需要自行安排下次尝试。
@@ -33,6 +35,7 @@ static void retry_connect(void *arg)
     }
 }
 
+/** @brief 将 Wi-Fi 驱动的断线原因码转换为便于串口排查的中文说明。 */
 static const char *disconnect_reason(int reason)
 {
     switch (reason) {
@@ -50,6 +53,7 @@ static const char *disconnect_reason(int reason)
     }
 }
 
+/** @brief 处理 Wi-Fi 和 IP 事件，驱动首次连接、断线重试和获取 IP 后的网络校时。 */
 static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     // 只有默认事件循环读写此标记。连续失败只提示一次，拿到 IP 后恢复提示。
@@ -59,6 +63,13 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         const ip_event_got_ip_t *event = data;
         retrying = false;
         APP_LOG("Wi-Fi 已连接，IP 为 " IPSTR, IP2STR(&event->ip_info.ip));
+        // 已获取 IP 才能发起网络对时。这里不阻塞等待服务器响应。
+        esp_err_t err = time_manager_request_sync();
+        if (err == ESP_OK) {
+            APP_LOG("SNTP 正在对时，服务器 %s", APP_NTP_SERVER_NAME);
+        } else {
+            APP_LOG("SNTP 启动失败，%s", esp_err_to_name(err));
+        }
         return;
     }
     if (base != WIFI_EVENT) {
@@ -90,6 +101,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
     schedule_retry();
 }
 
+/** @brief 读取本机网络配置，初始化网络栈和 STA 接口，注册回调并启动 Wi-Fi。 */
 esp_err_t wifi_manager_start(void)
 {
     const size_t ssid_len = sizeof(CONFIG_APP_WIFI_SSID) - 1;
