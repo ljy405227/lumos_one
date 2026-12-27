@@ -1,0 +1,79 @@
+# 本机 ESP-IDF 配置和备份可能包含 Wi-Fi 密码。保留可共享的默认配置。
+sdkconfig
+/sdkconfig.*
+!/sdkconfig.defaults
+!/sdkconfig.defaults.esp32s3
+
+# ESP-IDF 构建产物和自动下载的依赖。保留 components/ 源码和 dependencies.lock。
+build/
+/build-*/
+/build_*/
+managed_components/
+**/components/.idf/
+.espressif/
+flasher_args.json
+*.bin
+*.elf
+*.map
+*.o
+*.obj
+*.a
+*.out
+*.exe
+
+# CMake 和 Ninja 生成的文件
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+compile_commands.json
+build.ninja
+.ninja_deps
+.ninja_log
+
+# VS Code 本机设置含工具链绝对路径和串口号。保留可共享的调试配置。
+/.vscode/settings.json
+/.vscode/ipch/
+/.cache/clangd/
+.clangd/
+.ccls-cache/
+*.code-workspace
+*.workspace
+*.user
+*.suo
+*.sln.docstates
+
+# 本地环境变量和私钥
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+*private*.pem
+*signing_key*.pem
+
+# Python 环境和缓存
+*.py[cod]
+__pycache__/
+*.egg-info/
+dist/
+venv/
+.venv/
+env/
+
+# 日志、临时文件和系统缓存
+*.log
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+.DS_Store
+.AppleDouble
+.LSOverride
+.directory
+Thumbs.db
+ehthumbs.db
+Desktop.ini

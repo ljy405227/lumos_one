@@ -1,0 +1,15 @@
+menu "Lumos Wi-Fi"
+
+    config APP_WIFI_SSID
+        string "Wi-Fi SSID"
+        default ""
+        help
+            目标 2.4 GHz 网络的名称，最多 32 字节。留空时跳过联网。
+
+    config APP_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+        help
+            WPA2/WPA3 个人网络密码。仅在本机 sdkconfig 中填写。
+
+endmenu

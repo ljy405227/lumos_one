@@ -1,0 +1,17 @@
+#pragma once
+
+// UART0 和板载 USB 保留给系统控制台。UART1 连接外部 USB 转串口模块。
+#define APP_CONSOLE_UART_NUM     1
+#define APP_CONSOLE_PIN_TX       11    // 接模块 RX
+#define APP_CONSOLE_PIN_RX       12    // 接模块 TX
+#define APP_CONSOLE_BAUD_RATE    115200
+#define APP_CONSOLE_RX_BUF_SIZE  1024  // 驱动接收缓冲区
+#define APP_CONSOLE_TX_BUF_SIZE  512   // 单次格式化输出，含字符串结束符
+
+// 12 V 灯带接 TB6612 的 A 通道，方向固定，亮度由 PWMA 控制。
+#define APP_LIGHT_PIN_PWM             15    // PWMA
+#define APP_LIGHT_PIN_IN1             16    // AIN1，工作时为高
+#define APP_LIGHT_PIN_IN2             17    // AIN2，工作时为低
+#define APP_LIGHT_PIN_STBY            18    // STBY，低电平待机，高电平使能
+#define APP_LIGHT_PWM_FREQ_HZ         5000  // PWM 频率，单位 Hz
+#define APP_LIGHT_PWM_DUTY_RES_BITS   10    // 每个 PWM 周期分为 1024 个计数

@@ -1,0 +1,19 @@
+#pragma once
+
+#include "esp_err.h"
+
+/**
+ * @brief 启动时配置 TB6612 和 LEDC，按指定亮度使能灯带。
+ * @param initial_percent 开机 PWM 占空比（%），限幅规则与调光接口相同。
+ * @return 成功返回 ESP_OK，重复初始化返回 ESP_ERR_INVALID_STATE，
+ *         配置失败返回 GPIO 或 LEDC 的错误码。
+ */
+esp_err_t light_driver_init(int initial_percent);
+
+/**
+ * @brief 立即设置灯带亮度。初始化成功后调用，同一时刻只允许一个任务调光。
+ * @param percent PWM 占空比（%）。小于等于 0 关灯，大于等于 100 全亮。
+ * @return 成功返回 ESP_OK，未初始化返回 ESP_ERR_INVALID_STATE，
+ *         写入失败返回 LEDC 的错误码。
+ */
+esp_err_t light_driver_set_brightness(int percent);
