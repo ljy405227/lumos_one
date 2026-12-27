@@ -7,14 +7,25 @@
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "freertos/event_groups.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "app_log.h"
 #include "middleware_config.h"
 #include "time_manager.h"
 
+#define WIFI_HAS_IP  (1u << 0)
+
 static const char *TAG = "wifi_manager";
 static esp_timer_handle_t s_retry_timer;
+static EventGroupHandle_t s_network;
+
+/** @brief 等待或检查当前网络状态，保留已经到达的获取 IP 事件。 */
+bool wifi_manager_wait_for_ip(TickType_t wait)
+{
+    return s_network != NULL &&
+           (xEventGroupWaitBits(s_network, WIFI_HAS_IP, pdFALSE, pdTRUE, wait) & WIFI_HAS_IP) != 0;
+}
 
 /** @brief 用单次定时器安排下一次 Wi-Fi 重连，让系统事件循环在等待期间继续工作。 */
 static void schedule_retry(void)
@@ -63,6 +74,8 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         const ip_event_got_ip_t *event = data;
         retrying = false;
         APP_LOG("Wi-Fi 已连接，IP 为 " IPSTR, IP2STR(&event->ip_info.ip));
+        // 有 IP 就能启动 MQTT，与 SNTP 是否对时成功无关。
+        xEventGroupSetBits(s_network, WIFI_HAS_IP);
         // 已获取 IP 才能发起网络对时。这里不阻塞等待服务器响应。
         esp_err_t err = time_manager_request_sync();
         if (err == ESP_OK) {
@@ -76,6 +89,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         return;
     }
 
+    if (id == WIFI_EVENT_STA_DISCONNECTED || id == WIFI_EVENT_STA_STOP) {
+        xEventGroupClearBits(s_network, WIFI_HAS_IP);
+    }
     if (id == WIFI_EVENT_STA_START) {
         APP_LOG("Wi-Fi 正在连接");
         esp_err_t err = esp_wifi_connect();
@@ -144,11 +160,16 @@ esp_err_t wifi_manager_start(void)
     ESP_GOTO_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, &config), deinit_wifi, TAG, "STA config failed");
 
     // 驱动启动后随时可能收到 STA_START，必须提前准备好重试定时器和事件回调。
+    s_network = xEventGroupCreate();
+    if (!s_network) {
+        ret = ESP_ERR_NO_MEM;
+        goto deinit_wifi;
+    }
     const esp_timer_create_args_t timer = {
         .callback = retry_connect,
         .name = "wifi_retry",
     };
-    ESP_GOTO_ON_ERROR(esp_timer_create(&timer, &s_retry_timer), deinit_wifi, TAG, "Timer init failed");
+    ESP_GOTO_ON_ERROR(esp_timer_create(&timer, &s_retry_timer), delete_network, TAG, "Timer init failed");
     ESP_GOTO_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event_handler, NULL),
                       delete_timer, TAG, "Wi-Fi handler failed");
     ESP_GOTO_ON_ERROR(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event_handler, NULL),
@@ -164,6 +185,9 @@ unregister_wifi:
 delete_timer:
     esp_timer_delete(s_retry_timer);
     s_retry_timer = NULL;
+delete_network:
+    vEventGroupDelete(s_network);
+    s_network = NULL;
 deinit_wifi:
     esp_wifi_deinit();
 destroy_sta:

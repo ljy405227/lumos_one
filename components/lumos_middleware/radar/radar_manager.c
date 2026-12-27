@@ -38,6 +38,40 @@ typedef struct {
     int64_t next_display_ms;
 } radar_state_t;
 
+// 其他任务只读副本。临界区内不做串口读写、格式化或网络操作。
+static portMUX_TYPE s_snapshot_lock = portMUX_INITIALIZER_UNLOCKED;
+static radar_snapshot_t s_snapshot;
+
+/** @brief 将已处理过期数据的状态复制到共享快照，避免跨任务读到半次更新。 */
+static void update_snapshot(const radar_state_t *state)
+{
+    const int *values = state->values;
+    radar_snapshot_t current = {
+        .online = state->link == LINK_ONLINE,
+        .presence = values[R60_PRESENCE],
+        .motion = values[R60_MOTION],
+        .distance_cm = values[R60_DISTANCE_CM],
+        .motion_level = values[R60_MOVEMENT],
+        .breath_state = values[R60_BREATH_STATE],
+        .breath_rate = values[R60_BREATH_RATE],
+        .heart_rate = values[R60_HEART_RATE],
+        .bed_state = values[R60_BED],
+        .sleep_state = values[R60_SLEEP],
+    };
+    portENTER_CRITICAL(&s_snapshot_lock);
+    s_snapshot = current;
+    portEXIT_CRITICAL(&s_snapshot_lock);
+}
+
+/** @brief 返回最近一份完整的雷达数据，让联网任务在临界区外独立组包。 */
+radar_snapshot_t radar_get_snapshot(void)
+{
+    portENTER_CRITICAL(&s_snapshot_lock);
+    radar_snapshot_t current = s_snapshot;
+    portEXIT_CRITICAL(&s_snapshot_lock);
+    return current;
+}
+
 typedef struct {
     uint8_t control;
     uint8_t command;
@@ -265,6 +299,7 @@ void radar_task(void *arg)
         receive_reports(&state);
         int64_t now = esp_timer_get_time() / 1000;
         check_timeouts(&state, now);
+        update_snapshot(&state);
         send_due_command(&state, now);
 
         radar_request_t request;

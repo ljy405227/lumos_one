@@ -1,6 +1,47 @@
 # Lumos
 
-使用 ESP32-S3 和 ESP-IDF v5.3.1，参考 `lumos_one` 逐个建立功能。当前支持 UART1 文本收发、R60ABD1 雷达采集、灯带 PWM 调光、Wi-Fi 联网和四位数码管时钟。
+使用 ESP32-S3 和 ESP-IDF v5.3.1，参考 `lumos_one` 逐个建立功能。当前支持 UART1 文本收发、R60ABD1 雷达采集、灯带 PWM 调光、Wi-Fi 联网、四位数码管时钟和 OneNET MQTT。
+
+## OneNET 与旧安卓 App 联调
+
+开发板通过 MQTT 连接 OneNET，旧工程 `lumos_one/app_android` 通过 OneNET 的 HTTP 接口查询设备属性、设置亮度。沿用原设备和原物模型即可，不需要重建或重新导入物模型。本轮只用云端控制，不启用局域网 UDP。
+
+### 实机检查
+
+1. 先断开使用同一设备身份的旧固件。若手机曾直连旧板，请在系统设置中强制停止旧 App，再重新打开，清掉内存中缓存的 UDP 地址。
+2. 用 UART1 查看启动日志（115200、8N1、UTF-8）。拿到 IP 后，MQTT 和网络对时各自启动。先看到 `【OneNET】MQTT 已连接`，再看到 `【OneNET】属性上报成功，云端已确认。`，后者表示已收到平台的成功回执。
+3. 确认 App 显示 **板子在线 · 云端**。若仍显示“直连”，先排除同一局域网内的旧设备，也可让手机改用移动网络后重开 App。
+4. 在 UART1 发送 `radar` 或 `radar on`，对照 App 的人体活动、距离、体动、呼吸频率、心率和在床状态。App 约每秒查询一次，画面与串口可能相差一次刷新。
+5. 从 App 依次设置 30%、60%、0%。观察实际灯光和串口的 `【OneNET】灯带亮度已设为 30%。` 等提示。旧 App 会先显示本地滑条值，操作结束约 3 秒后才允许云端读数更新滑条。
+6. 设为 30% 后断开热点，确认亮度保持不变，UART1 仍能响应 `ping`。恢复热点后应自动重连、重新订阅并上传当前亮度和最新读数。复位开发板后灯带应关闭，App 随后回到 0%。
+
+### 本机配置
+
+`menuconfig → Lumos OneNET` 中配置服务器地址、产品 ID、设备名和设备级令牌。设备身份与旧 App 对应。设备配置不完整时跳过 MQTT，串口、雷达、灯控和时钟仍独立运行。删除本机 `sdkconfig` 后需重新填写 Wi-Fi 及 OneNET 参数。
+
+本轮沿用 `mqtt://mqtts.heclouds.com:1883`。**该端口明文传输设备令牌、雷达读数和控制消息**，仅用于已知风险的联调环境。请勿分享本机配置、构建目录或含凭据的固件。接入地址见 [OneNET MQTT 开发指南](https://open.iot.10086.cn/doc/mqtt/book/device-develop/manual.html)。
+
+### 消息与显示规则
+
+主题前缀为 `$sys/{产品ID}/{设备名}/thing/property/`，其余部分和用途如下。报文按 [OneNET OneJSON 属性协议](https://open.iot.10086.cn/doc/iot_platform/book/device-connect%26manager/thing-model/protocol/OneJSON/property%26event.html) 组织。
+
+| 后缀 | 开发板操作 | 用途 |
+| --- | --- | --- |
+| `post` | 发布 | 两个订阅均确认后立即上报，随后每秒发送最新值。离线不积压旧数据 |
+| `post/reply` | 订阅 | 处理平台上报结果。返回码 200 表示成功，正常连续成功不重复打印 |
+| `set` | 订阅 | 只接受 `brightness` 的 0～100 整数，兼容直接数值及带 `value` 的对象 |
+| `set_reply` | 发布 | 原样返回请求号，写入成功回复 200，参数错误回复 400，灯控失败回复 500 |
+
+一次上报包含以下属性。成功调光后立即回报，重连不会读取云端历史亮度来开灯。
+
+| 属性 | 值与兼容处理 |
+| --- | --- |
+| `presence`、`motion`、`distance_cm`、`motion_level` | 是否有人、运动状态、距离（厘米）、体动幅度，未知时为 0 |
+| `breath_state`、`breath_rate`、`heart_rate` | 呼吸状态、呼吸频率和心率（次/分钟）。数值缺失时填 0，旧 App 不单独显示呼吸状态 |
+| `bed_state`、`sleep_state` | 未知时分别用 2 和 3 表示无数据。只有在床时才上报有效的睡眠阶段 |
+| `brightness` | 最近一次成功写入的 PWM 百分比。灯控未初始化时省略该字段 |
+
+旧 App 以属性时间戳是否持续更新判断板子在线，约 15 秒没有新数据时显示板子离线。**雷达离线和板子离线是两种情况**。板子在线但雷达未就绪、离线或无人时，固件会主动清除九项读数的旧值，App 统一显示“无人”。具体原因请查 UART1。本轮不改写历史睡眠统计和告警，旧卡片可能保留之前的数据。
 
 ## R60ABD1 雷达
 
@@ -118,7 +159,7 @@
 
 亮度直接表示 PWM 占空比，取消了 `lumos_one` 的 799 档上限。每周期共 1024 个计数。调用 `light_driver_set_brightness(30)` 后，高电平计数为 307，测量 GPIO15 应看到约 5 kHz、29.98% 占空比，每个 200 µs 周期内高电平约 60 µs。
 
-初始化成功后，其他模块可包含 `light_driver.h`，在同一任务中调用调光接口。例如设置为 50% 时使用 `esp_err_t err = light_driver_set_brightness(50);`，返回 `ESP_OK` 表示更新成功。输入小于等于 0 时关灯，大于等于 100 时持续全亮。复位后恢复开机亮度。
+初始化后由 OneNET 业务任务串行调光和读取亮度。`light_driver_set_brightness(50)` 返回 `ESP_OK` 表示亮度已成功写入，`light_driver_get_brightness()` 读取最近成功值。底层接口会对越界输入限幅，云端协议层则先拒绝非法参数。复位后恢复开机亮度。
 
 串口发送亮度数字不会调光，雷达数据也不会改变灯光。若灯控初始化报错，可在系统控制台查看错误，UART1 仍可响应 `ping`。
 
@@ -150,8 +191,8 @@ lumos/
 ├── CMakeLists.txt
 ├── sdkconfig.defaults                 芯片、控制台与中断相关默认配置
 ├── main/
-│   ├── main.c                         启动串口与雷达、灯控、时钟和 Wi-Fi
-│   ├── Kconfig.projbuild              Wi-Fi 网络配置菜单
+│   ├── main.c                         启动串口与雷达、灯控、时钟、Wi-Fi 和 OneNET
+│   ├── Kconfig.projbuild              Wi-Fi 和 OneNET 本机配置菜单
 │   ├── app_config.h                   任务栈大小与优先级
 │   └── app_tasks.c / app_tasks.h       集中创建 FreeRTOS 任务
 └── components/
@@ -164,7 +205,7 @@ lumos/
     │       ├── board_config.h         引脚、串口、PWM 与数码管扫描参数
     │       ├── console_uart.h         串口驱动接口
     │       ├── radar_uart.h           雷达串口驱动接口
-    │       ├── light_driver.h         灯带初始化和亮度设置接口
+    │       ├── light_driver.h         灯带初始化、调光和亮度读取接口
     │       ├── tube_display.h         数码管初始化、显示和清屏接口
     │       └── app_log.h              APP_LOG 应用日志
     └── lumos_middleware/
@@ -174,15 +215,18 @@ lumos/
         │   ├── r60abd1.c / .h         帧校验、命令编码和字段解析
         │   ├── radar_manager.c        配置、轮询、更新读数与掉线检测
         │   └── radar_view.c / .h      雷达状态中文显示和单位标注
+        ├── net/onenet_mqtt.c          MQTT 连接、订阅、调光应答和定时上报
+        ├── net/onenet_model.c / .h    OneJSON 消息解析和雷达属性映射
         ├── net/time_manager.c         时区、SNTP 启动和校时通知
         ├── net/wifi_manager.c         连接路由器、获取 IP 和断线重连
         └── include/
             ├── clock_display.h        时钟显示任务入口
-            ├── middleware_config.h    串口、雷达、Wi-Fi、对时服务器与时区
-            ├── radar_manager.h        雷达任务入口和查看请求类型
+            ├── middleware_config.h    串口、雷达、Wi-Fi、MQTT、对时服务器与时区
+            ├── onenet_mqtt.h          OneNET 任务入口
+            ├── radar_manager.h        雷达任务入口、查看请求和快照接口
             ├── serial_console.h       串口任务入口
             ├── time_manager.h         对时接口
-            └── wifi_manager.h         Wi-Fi 启动接口
+            └── wifi_manager.h         Wi-Fi 启动和等待获取 IP 接口
 ```
 
 后续按功能添加文件。硬件读写放在 `lumos_driver`，协议解析和业务处理放在 `lumos_middleware`，由 `main` 负责初始化和启动。各组件的 `CMakeLists.txt` 单独登记源文件和依赖。

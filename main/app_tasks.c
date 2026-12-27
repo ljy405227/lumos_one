@@ -6,6 +6,7 @@
 #include "app_config.h"
 #include "clock_display.h"
 #include "console_uart.h"
+#include "onenet_mqtt.h"
 #include "radar_manager.h"
 #include "radar_uart.h"
 #include "serial_console.h"
@@ -50,5 +51,13 @@ esp_err_t app_clock_task_start(void)
     BaseType_t result = xTaskCreate(clock_display_task, "clock_display",
                                     APP_CLOCK_TASK_STACK_SIZE, NULL,
                                     APP_CLOCK_TASK_PRIORITY, NULL);
+    return result == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+/** @brief 创建 OneNET 任务，联网等待和消息收发独立于串口、雷达及显示任务。 */
+esp_err_t app_mqtt_task_start(void)
+{
+    BaseType_t result = xTaskCreate(onenet_mqtt_task, "onenet", APP_MQTT_TASK_STACK_SIZE,
+                                    NULL, APP_MQTT_TASK_PRIORITY, NULL);
     return result == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }

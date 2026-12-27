@@ -13,3 +13,9 @@ esp_err_t app_tasks_start(void);
  * @return 创建成功返回 ESP_OK，内存不足返回 ESP_ERR_NO_MEM。
  */
 esp_err_t app_clock_task_start(void);
+
+/**
+ * @brief 初始化灯控并启动 Wi-Fi 后调用一次，创建等待联网的 OneNET 任务。
+ * @return 任务创建成功返回 ESP_OK，内存不足返回 ESP_ERR_NO_MEM。
+ */
+esp_err_t app_mqtt_task_start(void);

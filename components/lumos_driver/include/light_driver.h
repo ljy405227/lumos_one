@@ -17,3 +17,9 @@ esp_err_t light_driver_init(int initial_percent);
  *         写入失败返回 LEDC 的错误码。
  */
 esp_err_t light_driver_set_brightness(int percent);
+
+/**
+ * @brief 在初始化后与调光操作串行调用，读取最近一次成功写入的亮度。
+ * @return 已生效的目标占空比，单位为百分比（0～100）。灯控未初始化时返回 -1。
+ */
+int light_driver_get_brightness(void);

@@ -1,4 +1,4 @@
-# 本机 ESP-IDF 配置和备份可能包含 Wi-Fi 密码。保留可共享的默认配置。
+# 本机 ESP-IDF 配置和备份含 Wi-Fi 密码和 OneNET 设备令牌。保留可共享的默认配置。
 sdkconfig
 /sdkconfig.*
 !/sdkconfig.defaults

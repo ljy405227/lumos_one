@@ -13,3 +13,31 @@ menu "Lumos Wi-Fi"
             WPA2/WPA3 个人网络密码。仅在本机 sdkconfig 中填写。
 
 endmenu
+
+menu "Lumos OneNET"
+
+    config APP_ONENET_BROKER_URI
+        string "OneNET MQTT broker URI"
+        default "mqtt://mqtts.heclouds.com:1883"
+        help
+            当前联调使用普通 MQTT，1883 端口不加密，仅用于可信的测试环境。
+
+    config APP_ONENET_PRODUCT_ID
+        string "OneNET product ID"
+        default ""
+        help
+            与安卓 App 使用同一产品。仅在本机 sdkconfig 填写。
+
+    config APP_ONENET_DEVICE_NAME
+        string "OneNET device name"
+        default ""
+        help
+            与安卓 App 使用同一设备。请勿让两个固件同时以该设备身份连接。
+
+    config APP_ONENET_TOKEN
+        string "OneNET device token"
+        default ""
+        help
+            设备级连接令牌，仅在本机 sdkconfig 填写。缺少任一连接参数时跳过 MQTT。
+
+endmenu

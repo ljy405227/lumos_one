@@ -10,3 +10,6 @@
 #define APP_RADAR_TASK_STACK_SIZE    4096
 #define APP_RADAR_TASK_PRIORITY      4
 #define APP_RADAR_QUEUE_LENGTH       8     // 最多暂存 8 条串口查看请求
+
+#define APP_MQTT_TASK_STACK_SIZE     5120  // OneNET 消息处理与周期上报，单位为字节
+#define APP_MQTT_TASK_PRIORITY       4
